@@ -353,7 +353,7 @@ class ConnectorState(Base):
 
 
 class SwotBrief(Base):
-    """A SWOT the radar's SWOT Analyst agent built for one subsidiary (radar/swot_agent.py),
+    """A SWOT the radar's SWOT Analyst agent built for one subsidiary (agents/swot_analyst.py),
     one row per rebuild; the newest row is current and is loaded back into the radar at
     startup (radar/bridge.py). Every item cites its evidence. Never feeds scoring
     (services/scoring.py stays rule-based)."""

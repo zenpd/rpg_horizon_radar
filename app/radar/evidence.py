@@ -14,7 +14,8 @@ from __future__ import annotations
 from .reference import REF
 from .store import STORE
 
-ORIGIN_LABEL = {"live": "Live", "demo": "Demo data", "team": "Team list (demo data)"}
+ORIGIN_LABEL = {"live": "Live", "demo": "Demo data", "team": "Team list (demo data)",
+                "self": "About the company", "daily": "Daily finding"}
 
 
 def uses_live(co: str) -> bool:

@@ -14,7 +14,7 @@ THREAT_PRIO = {"High": 85, "Medium": 60, "Low": 35}
 # split into its own file so the positional S1/W2/O3/T1 ids swot.json's
 # "rec" moves and positions.json rely on never have to change). Keyed by
 # company -> item id. Falls back to "business" for anything not in the map —
-# notably, an agent-rebuilt SWOT (see swot_agent.py) generates fresh item
+# notably, an agent-rebuilt SWOT (see agents/swot_analyst.py) generates fresh item
 # text under the same positional ids, which this static map was never
 # written against, so its items read as "business" until re-tagged by hand.
 SWOT_DIMENSIONS: dict = load("swot_dimensions")
@@ -113,8 +113,10 @@ def method(co: str) -> dict:
                 "the sources shown are the demo records each item links to.",
                 "live_signals_available": live, "steps": []}
     n = src.get("evidence", {})
-    basis = (f"{n.get('live', 0)} live signals about {src.get('rival')}" if src.get("live_data")
-             else f"the demo rival story (no live signals were available)") + f", {n.get('demo', 0)} demo records on the deal targets"         + f" and the strategy team's list of {n.get('team', 0)} strengths and weaknesses"
+    research_at = src.get("research_at")
+    research_note = f"public research on the company retrieved on {research_at}" if research_at else "public research on the company"
+    rival_note = f"{n.get('live', 0)} live signals about the rival" if n.get("live") else "the demo rival story (no live signals were available)"
+    basis = f"{research_note}, {rival_note}, and {n.get('demo', 0)} demo records on the deal targets"
     return {"built_by": "agent", "model": src["model"], "at": src["at"], "rounds": src.get("rounds"), "live_signals_available": live,
             "summary": f"Built by the SWOT Analyst agent ({src['model']}) on {src['at']} from {basis}.",
             "steps": ["Every piece of evidence was numbered, with its source, date and whether it is live or demo data.",

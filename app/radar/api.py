@@ -21,8 +21,10 @@ from services import jobs as repo_jobs
 from services import pipeline, scheduler
 from services import state as state_store
 
+from agents import swot_analyst
+
 from . import ask as ask_mod
-from . import bridge, rules, swot_agent, views
+from . import bridge, rules, views
 from .access import visible
 from .llm_azure import AZURE, AzureError
 from .market import market_view
@@ -101,14 +103,18 @@ async def rebuild_swot(company: str, response: Response, admin: Reviewer = Depen
     if company not in COMPANIES_ORDER:
         raise HTTPException(404, f"Unknown company '{company}'. Use one of: {', '.join(COMPANIES_ORDER)}.")
     await bridge.sync()  # the latest approved companies' signals
-    job = swot_agent.start(company, admin.name)
+    async with get_db_session() as db:
+        ctx = await swot_analyst.gather(db, company, refresh=True)  # an admin click always wants fresh research
+    if ctx["missing"]:
+        raise HTTPException(409, ctx["missing"])
+    job = swot_analyst.start(company, admin.name, ctx)
     response.headers["Location"] = f"/api/v1/radar/swot-jobs/{job['id']}"
     return job
 
 
 @router.get("/swot-jobs/{job_id}", tags=["swot"])
 def swot_job(job_id: str):
-    job = swot_agent.JOBS.get(job_id)
+    job = swot_analyst.JOBS.get(job_id)
     if not job:
         raise HTTPException(404, f"No SWOT job with id '{job_id}'.")
     return job

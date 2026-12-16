@@ -14,7 +14,7 @@ Two entry points, because the four callers run in two different contexts:
   - ``radar_graph.ainvoke(...)`` — Opportunity Analyst and Watchlist Discovery, called from an
     async services.jobs.start() work() closure.
   - ``radar_graph.invoke(...)`` — SWOT Analyst (already inside its own background thread,
-    radar/swot_agent.py's start()) and Ask Radar (a synchronous FastAPI route, run in the
+    agents/swot_analyst.py's start()) and Ask Radar (a synchronous FastAPI route, run in the
     threadpool). Neither has an event loop to await into.
 Each invocation only ever reaches the one specialist its task names, so a sync node never runs
 under ainvoke's caller and an async node never runs under invoke's — see each node's own file."""

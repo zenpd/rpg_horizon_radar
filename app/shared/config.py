@@ -152,6 +152,7 @@ class Settings(BaseSettings):
     digest_every_days: int = 7            # services/digest.py — weekly M&A-signal digest
     auto_swot: bool = True                # rebuild a subsidiary's SWOT after its signals change
     opportunity_every_days: int = 1       # agents/opportunity_analyst.py — daily opportunity/threat findings
+    market_every_days: int = 1            # services/market_data.py + services/company_size.py — daily figures and sizes
 
     # ── Security validators ────────────────────────────────────────────────────
     @model_validator(mode="after")

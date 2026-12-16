@@ -8,9 +8,9 @@
       is intact.
 
   guardrails / human_in_loop / state / radar_graph / nodes/*_node.py /
-  opportunity_analyst
+  opportunity_analyst / swot_analyst
       Horizon Radar's real agents — Opportunity Analyst (this module),
-      the SWOT Analyst (radar/swot_agent.py), Ask Radar (radar/ask.py) and
+      the SWOT Analyst (swot_analyst.py), Ask Radar (radar/ask.py) and
       Watchlist Discovery (services/discovery.py) — wired as nodes of one
       real graph (agents/radar_graph.py) behind the accelerator's own
       guardrails and human-review nodes, reused as-is rather than copied.

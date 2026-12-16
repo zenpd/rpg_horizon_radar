@@ -9,9 +9,10 @@ import time
 import pytest
 from sqlalchemy import select
 
+from agents import swot_analyst
 from db import base
 from db.models import AuditLog
-from radar import bridge, evidence, rules, swot_agent
+from radar import bridge, evidence, rules
 from radar.llm_azure import AZURE
 from radar.store import COMPANIES_ORDER, STORE
 
@@ -210,15 +211,32 @@ def test_signals_status_reports_the_repo_connectors_and_watchlist(admin):
 
 
 # ---------- SWOT Analyst agent (FakeDrafter, no network) ----------
+FACTOR = "financial"  # any one key of services/swot_settings.FACTORS; which one is irrelevant here
+
+
+def _fake_self_facts(co):
+    """One self-origin evidence row per S/W item of today's demo SWOT, standing in for real
+    company_research facts — these tests never call gather() or touch the network."""
+    s = STORE.swot[co]
+    return [{"source": "Test self evidence", "text": x, "observed_at": None, "url": None, "factor": FACTOR}
+            for x in s["S"] + s["W"]]
+
+
+def mock_ctx(co):
+    self_items = swot_analyst._self_items({"facts": _fake_self_facts(co)})
+    reg = swot_analyst.registry(co, self_items)
+    return {"registry": reg, "factors": [FACTOR], "research_at": None, "missing": None}
+
+
 def mock_draft(co):
     """The current mock SWOT in the agent's output shape, citing the evidence each item links to."""
     s, p = STORE.swot[co], STORE.positions[co]
-    reg = evidence.registry(co)
-    team = {x["text"]: x["id"] for x in reg if x["origin"] == "team"}
+    reg = mock_ctx(co)["registry"]
+    self_by_text = {x["text"]: x["id"] for x in reg if x["origin"] == "self"}
     rival = next(x["id"] for x in reg if x["case_id"] == f"t_{co}")
     case_ev = lambda cid: [x["id"] for x in reg if x["case_id"] == cid][:2] or [rival]
-    sw = lambda q: [{"text": x, "evidence": [team[x]], "reasoning": "On the strategy team's list."} for x in s[q]]
-    ot = lambda q: [{"text": x[0], "case_id": x[1], "impact": p[q][i][0], "urgency": p[q][i][1], "evidence": case_ev(x[1]),
+    sw = lambda q: [{"text": x, "factor": FACTOR, "evidence": [self_by_text[x]], "reasoning": "From the company's own research."} for x in s[q]]
+    ot = lambda q: [{"text": x[0], "factor": FACTOR, "case_id": x[1], "impact": p[q][i][0], "urgency": p[q][i][1], "evidence": case_ev(x[1]),
                      "reasoning": "Follows from the linked signals."} for i, x in enumerate(s[q])]
     return {"strengths": sw("S"), "weaknesses": sw("W"), "opportunities": ot("O"), "threats": ot("T"),
             "moves": [{"type": r[0], "title": r[1], "uses": r[2], "case_id": r[3], "why": r[4]} for r in s["rec"]],
@@ -231,10 +249,9 @@ class FakeDrafter:
     def __init__(self, drafts):
         self.drafts, self.calls = list(drafts), []
 
-    def draft(self, system, messages, schema):
+    def draft(self, system, messages, schema, name="draft"):
         self.calls.append(list(messages))
-        text = json.dumps(self.drafts.pop(0))
-        return text, {"role": "assistant", "content": text}
+        return json.dumps(self.drafts.pop(0))
 
 
 def wait(job):
@@ -247,7 +264,10 @@ def wait(job):
 
 def test_mock_swot_passes_the_agent_checks():
     for co in COMPANIES_ORDER:
-        assert swot_agent.check(mock_draft(co), co) == [], co
+        ctx = mock_ctx(co)
+        own = {x["id"] for x in ctx["registry"] if x["origin"] == "self"}
+        ids = {x["id"] for x in ctx["registry"]}
+        assert swot_analyst.check(mock_draft(co), co, ids, own, ctx["factors"]) == [], co
 
 
 def test_agent_revises_a_broken_draft_then_updates_home_and_is_persisted(admin, fresh_state):
@@ -257,7 +277,7 @@ def test_agent_revises_a_broken_draft_then_updates_home_and_is_persisted(admin, 
     good["strengths"][0]["text"] = "Agent-checked: strong 2-wheeler brand"
     good["threats"][0]["reasoning"] = "Rival A's hiring and patents point to an EV range."
     fake = FakeDrafter([bad, good])
-    job = wait(swot_agent.start("CEAT", "Compliance Admin", drafter=fake))
+    job = wait(swot_analyst.start("CEAT", "Compliance Admin", mock_ctx("CEAT"), drafter=fake))
     assert job["status"] == "completed" and len(fake.calls) == 2, job
     assert "must use at least one strength or weakness" in fake.calls[1][-1]["content"]
     s = admin.get("/home", params={"company": "CEAT"}).json()["swot"]
@@ -281,7 +301,7 @@ def test_agent_gives_up_and_keeps_the_old_swot(fresh_state):
     bad = mock_draft("KEC")
     bad["moves"] = []
     before = json.dumps(STORE.swot["KEC"])
-    job = wait(swot_agent.start("KEC", "Compliance Admin", drafter=FakeDrafter([bad] * swot_agent.MAX_ROUNDS)))
+    job = wait(swot_analyst.start("KEC", "Compliance Admin", mock_ctx("KEC"), drafter=FakeDrafter([bad] * swot_analyst.MAX_ROUNDS)))
     assert job["status"] == "failed" and "Recommend 1-4 moves" in job["error"]
     assert json.dumps(STORE.swot["KEC"]) == before and fresh_state == []
 

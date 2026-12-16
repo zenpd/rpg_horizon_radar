@@ -15,6 +15,11 @@ started with the API (api/main.py) checks once a minute and runs what is due:
              every OPPORTUNITY_EVERY_DAYS days (default 1), for real watched
              companies in gate-open subsidiaries only. Runs after ingest so
              the same tick's fresh signals are available to it.
+  market     Every RPG company's and watched peer's financial figures
+             (services/market_data.py) and size (services/company_size.py)
+             every MARKET_EVERY_DAYS days (default 1). Runs after ingest so
+             share prices Alpha Vantage already fetched this tick are reused
+             free of charge.
 
 SCHEDULER_ENABLED=false turns it off (tests do). Last runs are kept in the
 ``scheduler`` ConnectorState row, so a restart does not repeat work. In a
@@ -59,6 +64,9 @@ def due(now: datetime, state: dict) -> list[str]:
     last_o = state.get("opportunities")
     if not last_o or now - datetime.fromisoformat(last_o) >= timedelta(days=s.opportunity_every_days):
         out.append("opportunities")
+    last_m = state.get("market")
+    if not last_m or now - datetime.fromisoformat(last_m) >= timedelta(days=s.market_every_days):
+        out.append("market")
     return out
 
 
@@ -73,8 +81,11 @@ def next_runs(now: datetime, state: dict) -> dict:
     digest_next = datetime.fromisoformat(last_g) + timedelta(days=s.digest_every_days) if last_g else now
     last_o = state.get("opportunities")
     opp_next = datetime.fromisoformat(last_o) + timedelta(days=s.opportunity_every_days) if last_o else now
+    last_m = state.get("market")
+    market_next = datetime.fromisoformat(last_m) + timedelta(days=s.market_every_days) if last_m else now
     return {"ingest": ingest_next.isoformat(timespec="minutes"), "discovery": disc_next.isoformat(timespec="minutes"),
-            "digest": digest_next.isoformat(timespec="minutes"), "opportunities": opp_next.isoformat(timespec="minutes")}
+            "digest": digest_next.isoformat(timespec="minutes"), "opportunities": opp_next.isoformat(timespec="minutes"),
+            "market": market_next.isoformat(timespec="minutes")}
 
 
 async def run_due(now: datetime | None = None) -> list[str]:
@@ -97,6 +108,12 @@ async def run_due(now: datetime | None = None) -> list[str]:
 
                 async with get_db_session() as db:
                     res = await analyse_all(db)
+            elif job == "market":
+                from services import company_size, market_data
+
+                async with get_db_session() as db:
+                    res = await market_data.refresh(db, watched_prices=True)
+                    res["sizes"] = await company_size.refresh_due(db)
             else:
                 res = await pipeline.run_ingest()
             state[job] = now.isoformat(timespec="seconds")
@@ -119,8 +136,9 @@ async def status() -> dict:
         state = await state_store.load(db, "scheduler")
     return {"enabled": s.scheduler_enabled, "ingest_daily_at": s.ingest_daily_at, "discovery_every_days": s.discovery_every_days,
             "digest_every_days": s.digest_every_days, "opportunity_every_days": s.opportunity_every_days,
-            "auto_swot": s.auto_swot, "last": {k: state.get(k) for k in ("ingest", "discovery", "digest", "opportunities")},
-            "last_results": {k: state.get(f"{k}_result") for k in ("ingest", "discovery", "digest", "opportunities")},
+            "market_every_days": s.market_every_days,
+            "auto_swot": s.auto_swot, "last": {k: state.get(k) for k in ("ingest", "discovery", "digest", "opportunities", "market")},
+            "last_results": {k: state.get(f"{k}_result") for k in ("ingest", "discovery", "digest", "opportunities", "market")},
             "next": next_runs(datetime.now(), state), **STATUS}
 
 

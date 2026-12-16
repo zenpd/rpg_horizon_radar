@@ -35,7 +35,8 @@ async def _run_via_temporal() -> dict | None:
 
 
 async def run_ingest(reviewer=None, rebuild_swots: bool | None = None) -> dict:
-    from radar import bridge, swot_agent  # imported here: radar.api imports this module
+    from agents import swot_analyst
+    from radar import bridge  # imported here: radar.api imports this module
 
     result = await _run_via_temporal()
     via = "temporal"
@@ -54,10 +55,16 @@ async def run_ingest(reviewer=None, rebuild_swots: bool | None = None) -> dict:
 
     await bridge.sync()
     if rebuild_swots if rebuild_swots is not None else get_settings().auto_swot:
-        for code in result["changed_subsidiaries"]:
-            co = bridge.CODE_TO_CO.get(code)
-            if co:
+        async with get_db_session() as db:
+            for code in result["changed_subsidiaries"]:
+                co = bridge.CODE_TO_CO.get(code)
+                if not co:
+                    continue
+                ctx = await swot_analyst.gather(db, co)
+                if ctx["missing"]:
+                    result["swot_errors"].append(f"{code}: {ctx['missing']}")
+                    continue
                 # A background job; it saves the SWOT (swot_briefs) when its draft passes the rules.
-                swot_agent.start(co, reviewer.name if reviewer else "scheduler")
+                swot_analyst.start(co, reviewer.name if reviewer else "scheduler", ctx)
                 result["swot_rebuilt"].append(code)
     return result
