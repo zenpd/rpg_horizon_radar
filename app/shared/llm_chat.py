@@ -1,6 +1,7 @@
 """Schema-constrained JSON drafts from a reasoning model, for watchlist
-discovery (services/discovery.py) and SWOT briefs (services/swot.py). Never
-used for scoring — services/scoring.py stays rule-based.
+discovery (services/discovery.py), SWOT briefs (services/swot.py), and the
+real-entity AI research agents (app/agents/). Never used for scoring —
+services/scoring.py stays rule-based.
 
 Routes are tried in order (``LLM_ROUTES``, default Groq gpt-oss-120b at low
 reasoning effort, then NVIDIA Nemotron 3 Super); Azure OpenAI
@@ -30,6 +31,7 @@ PROVIDERS = {
 }
 MAX_TOKENS = 24000  # reasoning plus the JSON; Nemotron reasons ~8k tokens first
 AZURE_MAX_TOKENS = 4000
+THESIS_MAX_TOKENS = 40000  # an acquisition thesis is the longest JSON any agent writes; 24,000 ran out on Nemotron
 MAX_WAIT = 65  # longest rate-limit wait accepted, in seconds
 MAX_RATE_WAITS = 4  # rate-limit waits per route before moving on
 RETRY_WAITS = [0, 3, 10]  # before each attempt on the same route
@@ -78,6 +80,24 @@ def routes_from_settings() -> list[Route]:
     return out
 
 
+def thesis_routes() -> list[Route]:
+    """Routes for the longer-output agents (e.g. a future Acquisition Thesis agent): the
+    AZURE_THESIS_DEPLOYMENT (a larger model) first when set, then the usual routes with a bigger
+    token budget. An unreachable or refusing deployment moves on at once. Not used by
+    agents/opportunity_analyst.py, whose findings are short enough for the default routes."""
+    s = get_settings()
+    out = []
+    if s.azure_thesis_deployment and s.azure_openai_endpoint and s.azure_openai_api_key:
+        base = s.azure_openai_endpoint.split("/openai")[0].rstrip("/")
+        url = f"{base}/openai/deployments/{s.azure_thesis_deployment}/chat/completions?api-version={s.azure_openai_api_version}"
+        out.append(Route("azure", s.azure_thesis_deployment, url, {"api-key": s.azure_openai_api_key}, "max_completion_tokens", THESIS_MAX_TOKENS))
+    for r in routes_from_settings():
+        if r.provider != "azure":
+            r.max_tokens = THESIS_MAX_TOKENS
+        out.append(r)
+    return out
+
+
 class Drafter:
     """Holds the routes; ``model`` names the route that served the last draft."""
 
@@ -102,7 +122,9 @@ class Drafter:
     def _route(self, route: Route, system: str, messages: list[dict], schema: dict, name: str, tried: list[str]) -> str | None:
         strict = {"type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}}
         loose_system = system + "\n\nReturn only one JSON object that matches this JSON Schema:\n" + json.dumps(schema)
-        body = {"temperature": 0.2, route.max_field: route.max_tokens, **route.extra,
+        # gpt-5-class deployments (max_completion_tokens) accept only the default temperature
+        temperature = {} if route.max_field == "max_completion_tokens" else {"temperature": 0.2}
+        body = {**temperature, route.max_field: route.max_tokens, **route.extra,
                 "messages": [{"role": "system", "content": system}, *messages], "response_format": strict}
         if route.provider != "azure":
             body["model"] = route.model

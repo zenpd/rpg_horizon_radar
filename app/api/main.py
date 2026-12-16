@@ -20,6 +20,7 @@ from api.routers import (
     health,
     ingest,
     jobs,
+    opportunities,
     reviewers,
     signals,
     subsidiaries,
@@ -105,6 +106,7 @@ app.include_router(subsidiaries.router, prefix="/api/v1/subsidiaries", tags=["Su
 app.include_router(entities.router, prefix="/api/v1/entities", tags=["Entities"])
 app.include_router(signals.router, prefix="/api/v1/signals", tags=["Signals"])
 app.include_router(digests.router, prefix="/api/v1/digests", tags=["Digests"])
+app.include_router(opportunities.router, prefix="/api/v1/opportunities", tags=["Opportunities"])
 app.include_router(ingest.router, prefix="/api/v1/ingest", tags=["Ingest"])
 app.include_router(reviewers.router, prefix="/api/v1/reviewers", tags=["Reviewers"])
 app.include_router(audit.router, prefix="/api/v1/audit-log", tags=["Audit"])

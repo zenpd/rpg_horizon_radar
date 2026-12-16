@@ -26,6 +26,7 @@ DISCLAIMER = (
 DISTRESS_TYPES = {
     "leadership_churn", "delayed_filing", "credit_downgrade", "press_distress", "hiring_scaledown",
     "promoter_pledge", "auditor_change", "legal_action", "earnings_decline", "stake_selldown", "share_price_slump",
+    "balance_sheet_stress",
 }
 OPPORTUNITY_TYPES = {"press_opportunity", "hiring_scaleup", "deal_activity", "fund_raise"}
 PATENT_TYPES = {"patent_shift"}

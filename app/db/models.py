@@ -102,6 +102,10 @@ class Entity(Base):
     origin: seed | discovered | manual
     status: watching | proposed | dismissed — only ``watching`` entities are
         ingested; discovery proposes, a compliance_admin approves.
+    role: competitor | target — only meaningful for real (is_fictional=False)
+        entities; distinguishes a watched rival from a possible acquisition
+        target for the AI research agents (app/agents/). Defaults to
+        "competitor" since every entity before this column existed was one.
     """
 
     __tablename__ = "entities"
@@ -123,6 +127,7 @@ class Entity(Base):
     discovery: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("reviewers.id"), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="competitor", server_default="competitor")
 
     # raw_signals is queried directly (never traversed via this attribute), so
     # it's left at the default lazy strategy. clusters IS traversed as an
@@ -139,7 +144,9 @@ class RawSignal(Base):
 
     signal_type: leadership_churn | delayed_filing | credit_downgrade |
         patent_shift | hiring_scaledown | hiring_scaleup | press_distress |
-        press_opportunity
+        press_opportunity | promoter_pledge | auditor_change | legal_action |
+        earnings_decline | stake_selldown | share_price_slump | deal_activity |
+        fund_raise | balance_sheet_stress
     source_type: news | filing | patent | hiring | employee
     provider: the live connector that fetched it ("NSE", "GNews" ...), or
         "mock" for the fictional demo connectors.
@@ -365,3 +372,36 @@ class SwotBrief(Base):
     evidence: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
 
     generated_by: Mapped["Reviewer | None"] = relationship(lazy="selectin")
+
+
+class OpportunityFinding(Base):
+    """One opportunity or threat the daily Opportunity Analyst agent found in a
+    subsidiary's real-company news (app/agents/opportunity_analyst.py) — never
+    scoring, never fed into OpportunityScore; a reviewer-reviewable finding
+    only, kept or dismissed like a watchlist proposal."""
+
+    __tablename__ = "opportunity_findings"
+    __table_args__ = (
+        CheckConstraint("kind in ('opportunity', 'threat')", name="ck_finding_kind"),
+        CheckConstraint("status in ('new', 'kept', 'dismissed')", name="ck_finding_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subsidiary_code: Mapped[str] = mapped_column(ForeignKey("subsidiaries.code"), nullable=False, index=True)
+    found_on: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    swot_ref: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    swot_text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    effect: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    action: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    impact: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    urgency: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    evidence: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    model: Mapped[str] = mapped_column(String(128), nullable=False, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="new", server_default="new")
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("reviewers.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    decided_by: Mapped["Reviewer | None"] = relationship(lazy="selectin")

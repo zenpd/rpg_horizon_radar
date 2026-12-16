@@ -20,11 +20,15 @@ os.environ.update({
     "TRACING_ENABLED": "false",
     "TEMPORAL_HOST": "127.0.0.1:1",  # unreachable: ingestion takes the inline path at once
 })
-for _key in ("GNEWS_API_KEY", "NEWSDATA_API_KEY", "TAVILY_API_KEY", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "FETCHLAYER_API_KEY",
+for _key in ("GNEWS_API_KEY", "CURRENTS_API_KEY", "NEWSDATA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY",
+             "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "FETCHLAYER_API_KEY",
              "YOUTUBE_API_KEY", "ALPHA_VANTAGE_API_KEY", "EPO_OPS_CONSUMER_KEY", "EPO_OPS_CONSUMER_SECRET", "FINCRUX_API_KEY",
+             "MARKETSTACK_API_KEY", "FINNHUB_API_KEY",
              "GROQ_API_KEY", "NVIDIA_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"):
     os.environ[_key] = ""
 os.environ["NSE_ENABLED"] = "false"
+os.environ["GDELT_ENABLED"] = "false"  # no key, so not covered by the blank-keys loop above
+os.environ["DDG_FALLBACK"] = "false"   # ditto
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

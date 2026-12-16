@@ -100,6 +100,34 @@ export interface EscalationBrief {
   ripple_effects: RippleEffect[];
 }
 
+// ---- Opportunity findings (agents/opportunity_analyst.py) ----
+export interface OpportunityEvidence {
+  text: string;
+  source: string;
+  date: string | null;
+  url: string | null;
+}
+
+export interface OpportunityFinding {
+  id: number;
+  subsidiary_code: string;
+  found_on: string;
+  kind: "opportunity" | "threat";
+  title: string;
+  summary: string;
+  swot_ref: string | null;
+  swot_text: string;
+  effect: string;
+  action: string;
+  impact: number;
+  urgency: number;
+  evidence: OpportunityEvidence[];
+  model: string;
+  status: "new" | "kept" | "dismissed";
+  decided_by: string | null;
+  decided_at: string | null;
+}
+
 // ---- Company profile (services/company_profile.py) ----
 export interface CompanyProfile {
   listing_status: "public" | "private";

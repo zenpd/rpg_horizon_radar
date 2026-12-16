@@ -177,9 +177,14 @@ Temporal (durable workflows) + OpenTelemetry/Arize Phoenix observability + Azure
 
 **Where Horizon Radar deliberately diverges from the template's own example:** the accelerator ships
 a LangGraph supervisor-loop example (a chat/session "Playground") to prove the spine is wired — that
-scaffold is kept in this repo, working, unmodified, as the template's own smoke test. Horizon Radar's
-*own* pipeline does not use it: scoring is intentionally rule-based and auditable, never an LLM call
-(§7, §14), so there is no agent/session loop for this product's actual feature set. The one piece of
+scaffold is kept in this repo, working, unmodified, as the template's own smoke test
+(`agents/graph.py`, `agents/nodes/example_agent.py`). Horizon Radar's own feature set has its own,
+real graph instead (`agents/radar_graph.py`): the Opportunity Analyst, SWOT Analyst, Ask Radar and
+Watchlist Discovery agents — each already an LLM call with its own prompt, JSON schema and
+draft/check/revise loop before this graph existed — now run as that graph's nodes, behind a shared
+supervisor and the accelerator's own guardrails/human-review nodes (reused, not copied). Scoring
+(§7, §14) is deliberately **not** part of this graph and stays rule-based and auditable, never an
+LLM call — no node in `agents/radar_graph.py` scores a signal or values a company. The one piece of
 platform infra Horizon Radar's own pipeline *does* use for real is **Temporal** — the signal-ingestion
 pipeline runs as `IngestionWorkflow` (durable, retried on transient failure) rather than a plain
 in-process function call, which is the accelerator's "Durability with Temporal" pattern applied to
@@ -202,7 +207,9 @@ rpg_horizon_radar/
     │   ├── routers/                 auth, subsidiaries, entities, signals, digests, ingest,
     │   │                            reviewers, audit-log  (+ template's own health, example)
     │   └── schemas/                 Pydantic request/response models
-    ├── agents/                      LangGraph supervisor scaffold — kept, unused by Horizon Radar
+    ├── agents/                      LangGraph: the accelerator's demo scaffold (kept, unused by
+    │   │                            Horizon Radar) and radar_graph.py, Horizon Radar's own real
+    │   │                            graph — see agents/__init__.py
     ├── workflows/
     │   ├── ingestion_workflow.py    IngestionWorkflow — Horizon Radar's real Temporal usage
     │   └── activities.py            run_ingestion_activity (+ the template's example activities)

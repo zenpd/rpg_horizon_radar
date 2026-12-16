@@ -399,7 +399,19 @@ def ask_start(company: str = Query(...)):
 def ask(body: AskIn):
     if body.company not in COMPANIES_ORDER:
         raise HTTPException(404, f"Unknown company '{body.company}'.")
-    return {"question": body.question, **ask_mod.answer(body.company, body.question)}
+    from agents.radar_graph import radar_graph
+
+    state = radar_graph.invoke({
+        "task": "ask_radar",
+        "messages": [{"role": "user", "content": body.question}],
+        "collected": {"company": body.company, "question": body.question},
+    })
+    if state.get("current_step") == "human_review":
+        return {"question": body.question,
+                "lead": "This question was flagged for a quick human check before Radar answers it.",
+                "points": [], "meaning": "Try rephrasing the question, or ask again shortly.",
+                "confidence": 0, "sources": []}
+    return {"question": body.question, **state["collected"]["result"]}
 
 
 # ---------- Radar settings ----------

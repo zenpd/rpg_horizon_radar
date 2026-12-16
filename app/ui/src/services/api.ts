@@ -10,6 +10,7 @@ import type {
   EscalationBrief,
   IngestRunResult,
   Job,
+  OpportunityFinding,
   Reviewer,
   ReviewerCreate,
   SignalClusterDetail,
@@ -99,6 +100,14 @@ export const getEscalationBrief = (id: number | string) =>
   api.get<EscalationBrief>(`/signals/${id}/escalation-brief`).then((r) => r.data);
 export const getCompanyProfile = (id: number | string) =>
   api.get<CompanyProfile>(`/signals/${id}/company-profile`).then((r) => r.data);
+
+// ---- Opportunity findings ----
+export const getOpportunities = (subsidiary: string, status: string = "new") =>
+  api.get<OpportunityFinding[]>("/opportunities", { params: { subsidiary, status } }).then((r) => r.data);
+export const decideOpportunity = (id: number | string, status: "kept" | "dismissed") =>
+  api.patch<OpportunityFinding>(`/opportunities/${id}`, { status }).then((r) => r.data);
+export const runOpportunityAnalyst = (subsidiary: string) =>
+  api.post<Job>(`/opportunities/${subsidiary}/run`).then((r) => r.data);
 
 // ---- Digests ----
 export const getDigests = () => api.get<DigestSummary[]>("/digests").then((r) => r.data);

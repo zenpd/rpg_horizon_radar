@@ -224,9 +224,15 @@ def start(co: str, user: str, drafter=None) -> dict:
 
     def work():
         nonlocal drafter
+        from agents.radar_graph import radar_graph  # local: radar_graph's nodes import this module
+
         try:
             drafter = drafter or default_drafter()
-            out = run(co, drafter, on_round=lambda r: job.update(round=r))
+            state = radar_graph.invoke({
+                "task": "swot_analyst",
+                "collected": {"company": co, "drafter": drafter, "on_round": lambda r: job.update(round=r)},
+            })
+            out = state["collected"]["result"]
             STORE.swot[co], STORE.positions[co], STORE.swot_detail[co] = to_store(out["draft"], out["registry"])
             origins = [x["origin"] for x in out["registry"]]
             STORE.swot_source[co] = {"by": "agent", "model": drafter.model, "at": datetime.now().strftime("%d %b %H:%M"),

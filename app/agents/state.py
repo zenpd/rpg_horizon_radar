@@ -13,6 +13,11 @@ from typing_extensions import TypedDict
 
 StepStatus = Literal["pending", "in_progress", "completed", "failed", "escalated"]
 
+# Horizon Radar's own graph (agents/radar_graph.py) routes on this field instead of an LLM
+# intent-classifier: each task already has exactly one caller (a specific API route), so which
+# specialist should run is known before the graph starts, not inferred from a message.
+RadarTask = Literal["opportunity_analyst", "swot_analyst", "ask_radar", "watchlist_discovery"]
+
 
 class Message(TypedDict, total=False):
     role: Literal["user", "assistant", "system"]
@@ -30,6 +35,7 @@ class AgentState(TypedDict, total=False):
     # ── Supervisor routing ──────────────────────────────────────────────────────
     next_agent: str          # set by the supervisor; read by next_agent()
     turn_count: int          # per-turn step limiter guard
+    task: RadarTask          # which specialist to run (agents/radar_graph.py only)
 
     # ── Progress ────────────────────────────────────────────────────────────────
     current_step: str

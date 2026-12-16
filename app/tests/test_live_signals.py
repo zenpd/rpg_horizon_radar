@@ -77,7 +77,14 @@ def market_transport(calls: list[str], symbol: str = "APOLLOTYRE"):
                                      ["Sales", "5,000", "5,100", "5,139", "5,237", "5,462"], ["OPM %", "15%", "14%", "15%", "15%", "12%"],
                                      ["Net Profit", "400", "420", "449", "903", "304"]],
                 "shareholding_quarterly": [["Category", "Mar 2026", "Jun 2026"], ["Promoters", "36.93%", "36.93%"],
-                                           ["FIIs", "12.15%", "10.09%"], ["DIIs", "27.56%", "29.05%"]]}})
+                                           ["FIIs", "12.15%", "10.09%"], ["DIIs", "27.56%", "29.05%"]],
+                # A heavily-levered balance sheet (debt 3x equity): enough on its own to raise
+                # balance_sheet_stress (services/market_data.py:stress), independent of the
+                # Altman Z-score and interest-cover checks, which need annual P&L data this
+                # fixture otherwise omits.
+                "balance_sheet": [["Category", "Mar 2024", "Mar 2025", "Mar 2026"],
+                                  ["Equity Capital", "10", "10", "10"], ["Reserves", "90", "95", "100"],
+                                  ["Borrowings", "300", "320", "330"], ["Total Liabilities", "500", "520", "540"]]}})
         raise AssertionError(f"unexpected call to {req.url}")
 
     return httpx.MockTransport(handler)
@@ -121,6 +128,7 @@ def test_nse_and_fincrux_turn_filings_into_signals(settings):
     fx = {s["signal_type"]: s for s in Fincrux(state, t).pull(e, "APOLLOTYRE")}
     assert fx["earnings_decline"]["headline"] == "Apollo Tyres Ltd Jun 2026 quarter: net profit -24% YoY, sales +9% YoY"
     assert fx["stake_selldown"]["headline"] == "Apollo Tyres Ltd Jun 2026 quarter: FIIs down from 12.15% to 10.09%"
+    assert "debt 3.0 times equity" in fx["balance_sheet_stress"]["headline"]
     assert state["budget"]["Fincrux"]["used"] == 1
 
 

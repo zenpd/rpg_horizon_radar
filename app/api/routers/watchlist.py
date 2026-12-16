@@ -18,7 +18,7 @@ from db.base import get_db_session
 from db.models import Entity, RawSignal, Reviewer, SignalCluster, Subsidiary
 from ingestion.connectors.live import live_connectors
 from radar import bridge as radar_bridge
-from services import discovery, jobs, scheduler
+from services import jobs, scheduler
 from services import state as state_store
 from services.audit import write_audit
 from shared.llm_chat import routes_from_settings
@@ -98,10 +98,14 @@ async def update_company(entity_id: int, payload: WatchlistUpdate, admin: Review
 @router.post("/discover", response_model=JobOut, status_code=202)
 async def discover(admin: Reviewer = Depends(require_role("compliance_admin"))):
     async def work():
+        from agents.radar_graph import radar_graph
+
         async with get_db_session() as db:
-            res = await discovery.discover(db, admin)
+            state = await radar_graph.ainvoke(
+                {"task": "watchlist_discovery", "collected": {"db": db, "reviewer": admin}}
+            )
         await radar_bridge.sync()
-        return res
+        return state["collected"]["result"]
     return jobs.start("discovery", work, started_by=admin.name)
 
 

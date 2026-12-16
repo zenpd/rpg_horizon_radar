@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     azure_openai_endpoint: str = ""
     azure_openai_api_key: str = ""
     azure_openai_deployment: str = "gpt-4.1-mini"
+    # A longer-output agent (shared/llm_chat.thesis_routes) tries this deployment first; blank = none.
+    azure_thesis_deployment: str = ""
     azure_openai_embedding_deployment: str = "text-embedding-3-small"
     azure_openai_api_version: str = "2025-01-01-preview"
 
@@ -95,8 +97,12 @@ class Settings(BaseSettings):
     # described in its module docstring.
     live_connectors_enabled: bool = True
     gnews_api_key: str = ""
+    currents_api_key: str = ""            # stands in for GNews on a day it refuses (ingestion/connectors/live/news.py)
+    gdelt_enabled: bool = True            # GDELT news needs no key; one request every 5 seconds
     newsdata_api_key: str = ""
     tavily_api_key: str = ""
+    jina_api_key: str = ""                # Jina search: the first fallback for Tavily's web-page searches (services/web_search.py)
+    ddg_fallback: bool = True             # DuckDuckGo answers news and web searches when Tavily refuses (services/web_search.py)
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
     fetchlayer_api_key: str = ""          # Glassdoor employee ratings
@@ -105,14 +111,18 @@ class Settings(BaseSettings):
     epo_ops_consumer_key: str = ""
     epo_ops_consumer_secret: str = ""
     fincrux_api_key: str = ""             # 5 calls a day
+    marketstack_api_key: str = ""         # NSE closing prices when Alpha Vantage is used up (services/market_data.py)
+    finnhub_api_key: str = ""             # kept, unused: the free plan refuses Indian (NSE/BSE) symbols
     nse_enabled: bool = True              # no key; NSE's site API, used sparingly
 
     # KV URI overrides for every connector key above — every one of these was pasted into chat
     # during the build and needs rotating; set the corresponding *_KV_URI once rotated and the
     # plain field is populated from Key Vault at startup, same as azure_openai_api_key below.
     gnews_api_key_kv_uri: str = ""
+    currents_api_key_kv_uri: str = ""
     newsdata_api_key_kv_uri: str = ""
     tavily_api_key_kv_uri: str = ""
+    jina_api_key_kv_uri: str = ""
     adzuna_app_id_kv_uri: str = ""
     adzuna_app_key_kv_uri: str = ""
     fetchlayer_api_key_kv_uri: str = ""
@@ -121,6 +131,8 @@ class Settings(BaseSettings):
     epo_ops_consumer_key_kv_uri: str = ""
     epo_ops_consumer_secret_kv_uri: str = ""
     fincrux_api_key_kv_uri: str = ""
+    marketstack_api_key_kv_uri: str = ""
+    finnhub_api_key_kv_uri: str = ""
 
     # ── Reasoning LLM routes (shared/llm_chat.py) ──────────────────────────────
     # Used for watchlist discovery and SWOT briefs — never for scoring.
@@ -139,6 +151,7 @@ class Settings(BaseSettings):
     discovery_every_days: int = 7
     digest_every_days: int = 7            # services/digest.py — weekly M&A-signal digest
     auto_swot: bool = True                # rebuild a subsidiary's SWOT after its signals change
+    opportunity_every_days: int = 1       # agents/opportunity_analyst.py — daily opportunity/threat findings
 
     # ── Security validators ────────────────────────────────────────────────────
     @model_validator(mode="after")
@@ -169,8 +182,10 @@ class Settings(BaseSettings):
             ("redis_url_kv_uri", "redis_url"),
             ("arize_phoenix_api_key_kv_uri", "arize_phoenix_api_key"),
             ("gnews_api_key_kv_uri", "gnews_api_key"),
+            ("currents_api_key_kv_uri", "currents_api_key"),
             ("newsdata_api_key_kv_uri", "newsdata_api_key"),
             ("tavily_api_key_kv_uri", "tavily_api_key"),
+            ("jina_api_key_kv_uri", "jina_api_key"),
             ("adzuna_app_id_kv_uri", "adzuna_app_id"),
             ("adzuna_app_key_kv_uri", "adzuna_app_key"),
             ("fetchlayer_api_key_kv_uri", "fetchlayer_api_key"),
@@ -179,6 +194,8 @@ class Settings(BaseSettings):
             ("epo_ops_consumer_key_kv_uri", "epo_ops_consumer_key"),
             ("epo_ops_consumer_secret_kv_uri", "epo_ops_consumer_secret"),
             ("fincrux_api_key_kv_uri", "fincrux_api_key"),
+            ("marketstack_api_key_kv_uri", "marketstack_api_key"),
+            ("finnhub_api_key_kv_uri", "finnhub_api_key"),
             ("groq_api_key_kv_uri", "groq_api_key"),
             ("nvidia_api_key_kv_uri", "nvidia_api_key"),
         ]
