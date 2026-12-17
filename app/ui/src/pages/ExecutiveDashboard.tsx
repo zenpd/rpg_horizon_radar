@@ -17,9 +17,15 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 const SUBSIDIARY_COUNT = Object.keys(CODE_TO_CO).length;
 
 const QUADRANT_LABEL: Record<keyof SwotCounts, string> = { S: "Strengths", O: "Opportunities", W: "Weaknesses", T: "Threats" };
-const DIMENSIONS: (SwotDimension | "all")[] = ["all", "technology", "business", "brand", "marketing", "sales"];
+const DIMENSIONS: (SwotDimension | "all")[] = [
+  "all", "technology", "business", "brand", "marketing", "sales",
+  "financial", "market", "products", "people", "regulation", "competition", "supply", "deals", "ownership",
+];
 const DIMENSION_LABEL: Record<SwotDimension | "all", string> = {
   all: "All", technology: "Technology", business: "Business", brand: "Brand", marketing: "Marketing", sales: "Sales",
+  financial: "Financial performance", market: "Market position and brand", products: "Products and capacity",
+  people: "People and leadership", regulation: "Regulation and legal", competition: "Competition",
+  supply: "Raw materials and supply chain", deals: "M&A and partnerships", ownership: "Ownership and group structure",
 };
 
 function filterByDimension(items: SwotItem[], lens: SwotDimension | "all"): SwotItem[] {

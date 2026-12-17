@@ -131,6 +131,20 @@ def _when(iso: str | None) -> str | None:
         return iso
 
 
+@router.get("/market/{company}", tags=["live data"])
+async def market(company: str, db: AsyncSession = Depends(get_db)):
+    """One RPG company's financial standing against its listed watched peers (services/market_data.py,
+    services/company_size.py) — market facts kept by the daily market job (services/scheduler.py),
+    not a valuation."""
+    if company not in COMPANIES_ORDER:
+        raise HTTPException(404, f"Unknown company '{company}'. Use one of: {', '.join(COMPANIES_ORDER)}.")
+    from services import company_size, market_data
+
+    live = await state_store.load(db, "live")
+    sizes = await company_size.load_all(db)
+    return market_data.view(company, live, sizes)
+
+
 @router.get("/signals/status", tags=["live data"])
 async def signals_status(db: AsyncSession = Depends(get_db)):
     """Which sources have keys, which approved real companies each RPG company watches, and the last run."""

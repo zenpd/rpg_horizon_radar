@@ -95,12 +95,14 @@ def swot_view(co: str) -> dict:
     detail = detail or ev.demo_detail(co)
     d = lambda q, i: detail[q][i] if i < len(detail[q]) else {"reasoning": None, "sources": []}
     dims = SWOT_DIMENSIONS.get(co, {})
-    dim = lambda item_id: dims.get(item_id, "business")
+    # An agent-built item already carries its own real factor (agents/swot_analyst.py); the static
+    # map only stands in for the demo SWOT, whose items it was never written against anyway.
+    dim = lambda item_id, q, i: d(q, i).get("factor") or dims.get(item_id, "business")
     return {"company": co,
-            "S": [{"id": f"S{i + 1}", "text": x, "dimension": dim(f"S{i + 1}"), **d("S", i)} for i, x in enumerate(s["S"])],
-            "W": [{"id": f"W{i + 1}", "text": x, "dimension": dim(f"W{i + 1}"), **d("W", i)} for i, x in enumerate(s["W"])],
-            "O": [{"id": f"O{i + 1}", "text": x[0], "case_id": x[1], "dimension": dim(f"O{i + 1}"), **d("O", i)} for i, x in enumerate(s["O"])],
-            "T": [{"id": f"T{i + 1}", "text": x[0], "case_id": x[1], "dimension": dim(f"T{i + 1}"), **d("T", i)} for i, x in enumerate(s["T"])],
+            "S": [{"id": f"S{i + 1}", "text": x, "dimension": dim(f"S{i + 1}", "S", i), **d("S", i)} for i, x in enumerate(s["S"])],
+            "W": [{"id": f"W{i + 1}", "text": x, "dimension": dim(f"W{i + 1}", "W", i), **d("W", i)} for i, x in enumerate(s["W"])],
+            "O": [{"id": f"O{i + 1}", "text": x[0], "case_id": x[1], "dimension": dim(f"O{i + 1}", "O", i), **d("O", i)} for i, x in enumerate(s["O"])],
+            "T": [{"id": f"T{i + 1}", "text": x[0], "case_id": x[1], "dimension": dim(f"T{i + 1}", "T", i), **d("T", i)} for i, x in enumerate(s["T"])],
             "moves": len(s["rec"]), "set_aside": len(s["skip"]), "source": src, "method": method(co)}
 
 
